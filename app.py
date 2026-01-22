@@ -6,7 +6,7 @@ import random
 
 # --- 1. 遊戲參數與 CSS 設定 ---
 st.set_page_config(
-    page_title="靜宜傳說：天賦覺醒 V7",
+    page_title="靜宜傳說：天賦覺醒",
     page_icon="⚔️",
     layout="centered",
     initial_sidebar_state="collapsed"
@@ -14,18 +14,25 @@ st.set_page_config(
 
 st.markdown("""
 <style>
-    /* 全局深色主題 */
-    .stApp {
-        background: linear-gradient(180deg, #1e272e 0%, #000000 100%);
-        color: #d2dae2;
+    /* --- 關鍵修正：隱藏 Streamlit 原生選單與頁尾 --- */
+    [data-testid="stHeader"] {
+        display: none;
     }
-    
-    /* 手機版面優化 */
+    [data-testid="stFooter"] {
+        display: none;
+    }
+    /* 調整頂部邊距，因為選單隱藏了，內容可以往上移，但要留一點安全距離 */
     .block-container {
-        padding-top: 1rem;
+        padding-top: 2rem !important;
         padding-bottom: 5rem;
         padding-left: 0.5rem;
         padding-right: 0.5rem;
+    }
+    
+    /* --- 全局深色主題 --- */
+    .stApp {
+        background: linear-gradient(180deg, #1e272e 0%, #000000 100%);
+        color: #d2dae2;
     }
 
     /* 數值儀表板 */
@@ -113,7 +120,6 @@ st.markdown("""
 # --- 2. 資料庫：學院、學系與技能 ---
 
 # 靜宜大學系所資料
-# 定義每個學院底下的具體學系
 DEPARTMENTS = {
     "外語學院": ["英國語文學系", "西班牙語文學系", "日本語文學系"],
     "人文暨社會科學院": ["中國文學系", "社會工作與兒童少年福利學系", "台灣文學系", "法律學系", "生態人文學系", "大眾傳播學系"],
@@ -132,8 +138,6 @@ CLASSES = {
     "國際學院": {"name": "時空遊俠", "color": "#a55eea", "icon": "🌍"}
 }
 
-# 擴充後的直覺式技能庫 (Intuitive Skill Pool)
-# 設計邏輯：讓選項更有「遊戲感」，但背後強烈對應該領域的思維模式
 SKILL_LIBRARY = {
     "外語學院": [
         "🗣️ 異種語言破譯", "📜 古文明溝通術", "🎭 絕對魅惑之聲", "🌉 跨文化連結", "🦄 心靈感應", 
@@ -184,7 +188,6 @@ MONSTERS = [
 # --- 3. 核心邏輯 ---
 
 def generate_round_options():
-    """隨機抽取3個帥氣招式，從快速直覺選擇中探索性向"""
     selected_colleges = random.sample(list(SKILL_LIBRARY.keys()), 3)
     options = []
     for col in selected_colleges:
@@ -204,7 +207,6 @@ def gain_exp(amount):
         st.session_state.player_level += 1
         st.session_state.next_level_exp = int(st.session_state.next_level_exp * 1.4)
         
-        # 升級獎勵
         st.session_state.max_hp += 30
         st.session_state.player_hp = st.session_state.max_hp
         st.session_state.stats['atk'] += 4
@@ -236,7 +238,6 @@ def init_game():
     st.session_state.inventory = []
     st.session_state.log = ["<span class='log-sys'>系統: 靈魂連結建立... 戰鬥開始！</span>"]
     
-    # --- 初始背包福利 (2瓶水 + 裝備) ---
     st.session_state.inventory.append({"name": "💧 生命之水", "type": "revive", "desc": "復活"})
     st.session_state.inventory.append({"name": "💧 生命之水", "type": "revive", "desc": "復活"})
     st.session_state.inventory.append({"name": "💊 治療藥劑", "type": "active", "effect": "heal", "val": 60, "desc": "回血"})
@@ -268,10 +269,8 @@ def combat_turn(college):
     monster = st.session_state.current_monster
     skill_label = [opt['label'] for opt in st.session_state.current_options if opt['college'] == college][0]
     
-    # 玩家攻擊
     base_dmg = random.randint(35, 50)
     total_dmg = base_dmg + st.session_state.stats['atk']
-    # 爆擊判定
     if random.random() < 0.15:
         total_dmg = int(total_dmg * 1.5)
         crit_msg = " (CRITICAL!)"
@@ -282,12 +281,10 @@ def combat_turn(college):
     st.session_state.scores[college] += 1
     add_log(f"<span class='log-skill'>⚔️ 發動 {skill_label}!</span> {total_dmg}{crit_msg} 傷害")
     
-    # 吸血
     if st.session_state.stats['leech'] > 0:
         heal = st.session_state.stats['leech']
         st.session_state.player_hp = min(st.session_state.player_hp + heal, st.session_state.max_hp)
 
-    # 怪物反擊
     if monster['hp'] > 0:
         if random.randint(1, 100) <= st.session_state.stats['eva']:
             add_log(f"<span class='log-sys'>⚡ 殘影閃避！你躲過了攻擊！</span>")
@@ -304,7 +301,6 @@ def check_monster_death():
     add_log(f"<span class='log-loot'>✨ 擊敗 {monster['name']}！</span>")
     gain_exp(monster['xp'])
     
-    # 掉寶 (高機率)
     if random.random() < 0.8:
         loot = random.choice(LOOT_TABLE)
         st.session_state.inventory.append(loot)
@@ -381,7 +377,7 @@ elif st.session_state.game_state == 'battle':
     <div class='monster-card'>
         <h3>👾 {mon['name']}</h3>
         <div style="background:#333; height:12px; border-radius:6px; margin: 8px 0;">
-            <div style="width:{min(100, max(0, (mon['hp']/mon['max_hp'])*100))}%; background:#ff4757; height:100%; border-radius:6px; transition: width 0.3s;"></div>
+            <div style="width:{min(100, max(0, (mon['hp']/mon['max_hp'])*100))}%; background:#ff6b6b; height:100%; border-radius:6px; transition: width 0.3s;"></div>
         </div>
         <small>HP: {mon['hp']} / {mon['max_hp']} | 攻: {mon['atk']}</small>
     </div>
@@ -420,11 +416,9 @@ elif st.session_state.game_state == 'battle':
 elif st.session_state.game_state == 'result':
     scores = st.session_state.scores
     
-    # 找出最高分學院
     if sum(scores.values()) == 0:
-        best_college = list(CLASSES.keys())[0] # 預設
+        best_college = list(CLASSES.keys())[0]
     else:
-        # 排序分數 (高到低)
         sorted_scores = sorted(scores.items(), key=lambda x: x[1], reverse=True)
         best_college = sorted_scores[0][0]
         second_college = sorted_scores[1][0] if len(sorted_scores) > 1 else None
@@ -446,7 +440,6 @@ elif st.session_state.game_state == 'result':
     </div>
     """, unsafe_allow_html=True)
 
-    # 雷達圖
     df = pd.DataFrame(dict(r=list(scores.values()), theta=list(scores.keys())))
     fig = px.line_polar(df, r='r', theta='theta', line_close=True)
     fig.update_traces(fill='toself', line_color=cls_data['color'])
@@ -462,25 +455,16 @@ elif st.session_state.game_state == 'result':
     )
     st.plotly_chart(fig, use_container_width=True)
 
-    # --- 關鍵更新：精準學系推薦 ---
     st.markdown("### 🔮 靈魂共鳴學系推薦 (Top 3)")
     st.caption("根據你的戰鬥選擇，系統演算出最適合你的具體學系：")
-
-    # 推薦邏輯：
-    # 1. 優先推薦第一名學院的所有科系
-    # 2. 如果第一名學院科系很多，隨機挑選 3 個 (模擬推薦)
-    # 3. 如果想更精準，可以加入第二名學院的科系
     
     recom_depts = []
-    # 先拿第一名學院的系
     recom_depts.extend([{"dept": d, "col": best_college} for d in DEPARTMENTS[best_college]])
     
-    # 為了多樣性，如果第二名分數很接近 (>第一名分數的一半)，也混入第二名的系
     if second_college and scores[second_college] > scores[best_college] * 0.6:
         recom_depts.extend([{"dept": d, "col": second_college} for d in DEPARTMENTS[second_college]])
     
-    # 隨機挑選 3 個展示 (但在這裡為了固定體驗，我們先取前3個或混和)
-    # 更好的做法是：如果有混入第二名，隨機洗牌後取前3
+    # 這裡為了展示效果簡單隨機，實際應用可加入更複雜的權重邏輯
     random.shuffle(recom_depts)
     final_recom = recom_depts[:3]
 
@@ -494,7 +478,7 @@ elif st.session_state.game_state == 'result':
 
     c1, c2 = st.columns(2)
     with c1:
-        st.link_button("🏫 前往招生網查看", "https://adms.pu.edu.tw/", use_container_width=True)
+        st.link_button("🏫 前往招生網", "https://adms.pu.edu.tw/", use_container_width=True)
     with c2:
         if st.button("🔄 繼承意志 (Restart)", use_container_width=True):
             st.session_state.game_state = 'intro'
